@@ -8,7 +8,9 @@ import { Card } from '@/components/ui/card';
 import { subscriptionAPI } from '@/lib/api';
 import { toast } from 'sonner';
 import { Check } from 'lucide-react';
-import { loadStripe } from '@stripe/js';
+// import { loadStripe } from '@stripe/js';
+import { loadStripe } from '@stripe/stripe-js';
+
 
 export default function SubscriptionPage() {
   const router = useRouter();

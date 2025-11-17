@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import nodemailer from 'nodemailer';
 import Stripe from 'stripe';
 import UAParser from 'ua-parser-js';
+import bodyParser from "body-parser"
 
 dotenv.config();
 
@@ -526,31 +527,75 @@ app.post('/api/subscription/create-checkout', async (req, res) => {
   }
 });
 
-app.post('/api/subscription/webhook', async (req, res) => {
-  try {
-    const event = req.body;
+// app.post('/api/subscription/webhook', async (req, res) => {
+//   try {
+//     const event = req.body;
 
-    if (event.type === 'checkout.session.completed') {
+//     if (event.type === 'checkout.session.completed') {
+//       const session = event.data.object;
+//       const userId = session.metadata.userId;
+//       const plan = session.metadata.plan;
+
+//       const user = await User.findById(userId);
+//       user.subscription = {
+//         plan,
+//         stripeId: session.customer,
+//         active: true
+//       };
+//       await user.save();
+//     }
+
+//     res.json({ received: true });
+//   } catch (error) {
+//     res.status(500).json({ error: error.message });
+//   }
+// });
+
+// Language and Login History Routes
+
+// Stripe Webhook Route
+app.post("/api/subscription/webhook",
+  bodyParser.raw({ type: "application/json" }),
+  (req, res) => {
+    const sig = req.headers["stripe-signature"];
+    let event;
+
+    try {
+      event = stripe.webhooks.constructEvent(
+        req.body,
+        sig,
+        process.env.STRIPE_WEBHOOK_SECRET
+      );
+    } catch (err) {
+      console.error("❌ Webhook Signature Error:", err.message);
+      return res.status(400).send(`Webhook Error: ${err.message}`);
+    }
+
+    if (event.type === "checkout.session.completed") {
       const session = event.data.object;
-      const userId = session.metadata.userId;
-      const plan = session.metadata.plan;
+      
+      console.log("Payment Success:", session.metadata);
 
-      const user = await User.findById(userId);
-      user.subscription = {
-        plan,
-        stripeId: session.customer,
-        active: true
-      };
-      await user.save();
+      User.findByIdAndUpdate(
+        session.metadata.userId,
+        {
+          subscription: {
+            plan: session.metadata.plan,
+            stripeId: session.customer,
+            active: true,
+          },
+        },
+        { new: true }
+      )
+        .then(() => console.log("Subscription updated"))
+        .catch((err) => console.log("Update error:", err));
     }
 
     res.json({ received: true });
-  } catch (error) {
-    res.status(500).json({ error: error.message });
   }
-});
+);
 
-// Language and Login History Routes
+
 app.post('/api/user/language', async (req, res) => {
   try {
     const userId = req.headers['user-id'];
